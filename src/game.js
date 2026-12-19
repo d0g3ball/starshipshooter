@@ -22,8 +22,11 @@
     const typing = tag === 'INPUT' || tag === 'TEXTAREA';
     if (!typing && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
     if (typing) {
-      if (e.code === 'Enter') { e.preventDefault(); redeemCheat(); }
-      else if (e.code === 'Escape') { e.preventDefault(); e.target.blur(); }
+      if (e.code === 'Enter') {
+        e.preventDefault();
+        if (e.target.id === 'bpName') saveName();
+        else redeemCheat();
+      } else if (e.code === 'Escape') { e.preventDefault(); e.target.blur(); }
       return;
     }
     keys[e.code] = true;
@@ -117,6 +120,98 @@
   let level = 1, kills = 0, killsNeeded = 25, bossActive = false;
   let wave = 0, waveSizes = [8, 8, 9], waveSpawnLeft = 0, waveSpawnCd = 0;
   let credits = 0, upgrades = {}, pendingNextLevel = false;
+  let score = 0;
+
+  // ---------- Leaderboard / player name ----------
+  const LB_KEY = 'starshipshooter_leaderboard';
+  const NAME_KEY = 'starshipshooter_name';
+  let playerName = 'PILOT';
+  let leaderboard = [];
+  let lastEntry = null;
+
+  try {
+    const savedName = localStorage.getItem(NAME_KEY);
+    if (savedName) playerName = savedName;
+    const savedLb = JSON.parse(localStorage.getItem(LB_KEY) || '[]');
+    if (Array.isArray(savedLb)) {
+      leaderboard = savedLb
+        .filter((e) => e && typeof e.name === 'string' && typeof e.score === 'number')
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 10);
+    }
+  } catch (_) {}
+
+  const boardPanel = document.getElementById('boardPanel');
+  const bpList = document.getElementById('bpList');
+  const bpName = document.getElementById('bpName');
+  const bpSave = document.getElementById('bpSave');
+  const bpHint = document.getElementById('bpHint');
+
+  function persistLeaderboard() {
+    try { localStorage.setItem(LB_KEY, JSON.stringify(leaderboard)); } catch (_) {}
+  }
+
+  function renderLeaderboard() {
+    bpList.innerHTML = '';
+    if (!leaderboard.length) {
+      const empty = document.createElement('div');
+      empty.className = 'bp-empty';
+      empty.textContent = 'No scores yet — be the first ace!';
+      bpList.appendChild(empty);
+      return;
+    }
+    leaderboard.slice(0, 5).forEach((entry, i) => {
+      const row = document.createElement('div');
+      row.className = 'bp-row' + (lastEntry === entry ? ' me' : '');
+      const rank = document.createElement('span');
+      rank.className = 'rank';
+      rank.textContent = '#' + (i + 1);
+      const nm = document.createElement('span');
+      nm.className = 'nm';
+      nm.textContent = entry.name;
+      const sc = document.createElement('span');
+      sc.className = 'sc';
+      sc.textContent = entry.score.toLocaleString();
+      const lv = document.createElement('span');
+      lv.className = 'rank';
+      lv.textContent = 'L' + entry.level;
+      row.appendChild(rank);
+      row.appendChild(nm);
+      row.appendChild(lv);
+      row.appendChild(sc);
+      bpList.appendChild(row);
+    });
+  }
+
+  function saveName() {
+    const v = bpName.value.trim().slice(0, 12);
+    playerName = v || 'PILOT';
+    try { localStorage.setItem(NAME_KEY, playerName); } catch (_) {}
+    if (lastEntry && leaderboard.includes(lastEntry)) {
+      lastEntry.name = playerName;
+      persistLeaderboard();
+    }
+    renderLeaderboard();
+    bpName.blur();
+  }
+
+  function recordScore() {
+    if (score <= 0) return;
+    const entry = { name: playerName, score, level, date: Date.now() };
+    leaderboard.push(entry);
+    leaderboard.sort((a, b) => b.score - a.score);
+    leaderboard = leaderboard.slice(0, 10);
+    lastEntry = entry;
+    persistLeaderboard();
+    renderLeaderboard();
+  }
+
+  bpSave.addEventListener('click', saveName);
+  bpName.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); saveName(); }
+  });
+  bpName.value = playerName === 'PILOT' ? '' : playerName;
+  renderLeaderboard();
 
   const SHOP_ITEMS = [
     { id: 'hull', name: 'MAX HULL +25', desc: 'Increases hull capacity and repairs 25', base: 40, inc: 25 },
@@ -226,6 +321,8 @@
   function startGame() {
     level = 1;
     credits = 0;
+    score = 0;
+    lastEntry = null;
     cheatUsed = false;
     upgrades = { hull: 0, damage: 0, rate: 0, speed: 0, shield: 0, repair: 0 };
     pendingNextLevel = false;
@@ -592,6 +689,7 @@
       shake = 26;
       beep(120, 0.7, 'sawtooth', 0.07, -90);
       state = 'gameover';
+      recordScore();
     }
   }
 
@@ -646,6 +744,7 @@
         }
       } else if (enemies.length === 0) {
         credits += 25 + level * 5;
+        score += 250 * level;
         openShop(false);
         updateParticles(dt);
         return;
@@ -675,6 +774,7 @@
             enemies.splice(j, 1);
             kills++;
             credits += 10 + level * 2;
+            score += 100 * level;
           }
           if (b.kind === 'laser' && b.pierce > 0) b.pierce--;
           else { hit = true; break; }
@@ -817,6 +917,7 @@
     bossActive = false;
     enemyBullets = [];
     credits += 100 + level * 30;
+    score += 2000 * level;
     flashMsg = 'BOSS DESTROYED!';
     flashTimer = 1.6;
     // sweep remaining enemy bullets so the shop opens cleanly
@@ -986,7 +1087,7 @@
     if (!p) return;
     // top bar bg
     ctx.fillStyle = 'rgba(5,8,22,0.72)';
-    ctx.fillRect(0, 0, W, 46);
+    ctx.fillRect(0, 0, W, 60);
 
     // Health
     ctx.fillStyle = '#7fa4ff';
@@ -1017,14 +1118,17 @@
     ctx.fillStyle = '#e8ecff';
     ctx.font = 'bold 15px system-ui, sans-serif';
     ctx.fillStyle = '#e8ecff';
-    ctx.fillText('LEVEL ' + level + '  •  ' + credits + ' CR', W / 2, 19);
+    ctx.fillText('LEVEL ' + level + '  •  ' + credits + ' CR', W / 2, 17);
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillText('SCORE ' + score.toLocaleString(), W / 2, 33);
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.fillStyle = bossActive ? '#ff8f5e' : '#9fb2e0';
     const totalWaves = waveSizes.length + 1;
     const killText = bossActive
       ? 'BOSS FIGHT'
       : 'WAVE ' + Math.min(wave, totalWaves) + '/' + totalWaves + '  •  KILLS ' + kills + '/25';
-    ctx.fillText(killText, W / 2, 35);
+    ctx.fillText(killText, W / 2, 48);
 
     // Powerup timers (right)
     ctx.textAlign = 'right';
@@ -1038,7 +1142,7 @@
     if (boss && !boss.entering) {
       const bw = 380;
       const bx = (W - bw) / 2;
-      const by = 62;
+      const by = 74;
       ctx.fillStyle = 'rgba(5,8,22,0.75)';
       ctx.fillRect(bx - 4, by - 4, bw + 8, 24);
       ctx.fillStyle = 'rgba(255,255,255,0.12)';
@@ -1212,51 +1316,24 @@
     ctx.shadowColor = '#3ff2ff';
     ctx.shadowBlur = 24;
     ctx.font = 'bold 46px system-ui, sans-serif';
-    ctx.fillText('STARSHIP', W / 2, H * 0.3);
+    ctx.fillText('STARSHIP', W / 2, H * 0.16);
     ctx.fillStyle = '#ffd23f';
     ctx.shadowColor = '#ff7b3f';
-    ctx.fillText('SHOOTER', W / 2, H * 0.3 + 54);
+    ctx.fillText('SHOOTER', W / 2, H * 0.16 + 52);
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#cfd9ff';
-    ctx.font = 'bold 16px system-ui, sans-serif';
-    ctx.fillText('Arrow Keys / WASD — Move', W / 2, H * 0.46);
-    ctx.fillText('SPACE — Fire', W / 2, H * 0.46 + 28);
-    ctx.fillText('ESC / P — Pause', W / 2, H * 0.46 + 56);
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    ctx.fillText('Arrows / WASD — Move    SPACE — Fire', W / 2, H * 0.34);
+    ctx.fillText('ESC / P — Pause', W / 2, H * 0.34 + 24);
     ctx.fillStyle = '#9fb2e0';
-    ctx.font = '14px system-ui, sans-serif';
-    ctx.fillText('Clear enemy waves, upgrade in the shop, then beat the boss.', W / 2, H * 0.55);
-    ctx.fillText('Grab power-ups dropped from destroyed ships.', W / 2, H * 0.55 + 22);
-    if (touchMode || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText('Clear enemy waves, upgrade in the shop, then beat the boss.', W / 2, H * 0.34 + 52);
+    ctx.fillText('Grab power-ups dropped from destroyed ships.', W / 2, H * 0.34 + 72);
+    if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       ctx.fillStyle = '#7fe8ff';
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.fillText('Touch & drag to steer — auto-fire enabled', W / 2, H * 0.55 + 50);
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.fillText('Touch & drag to steer — auto-fire enabled', W / 2, H * 0.34 + 96);
     }
-    // powerup legend
-    const legend = [
-      ['R', 'Rapid Fire', '#ffd23f'],
-      ['V', 'Spread Shot', '#ff7b3f'],
-      ['L', 'Laser', '#3ff2ff'],
-      ['+', 'Repair', '#4dff6b'],
-      ['S', 'Shield', '#8f7bff'],
-    ];
-    legend.forEach(([sym, name, col], i) => {
-      const y = H * 0.65 + i * 26;
-      ctx.fillStyle = col;
-      ctx.font = 'bold 16px system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(sym, W / 2 - 12, y);
-      ctx.fillStyle = '#cfd9ff';
-      ctx.font = '14px system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(name, W / 2 + 12, y);
-    });
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffd23f';
-    ctx.font = 'bold 20px system-ui, sans-serif';
-    const pulse = 0.6 + Math.sin(time * 4) * 0.4;
-    ctx.globalAlpha = pulse;
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    ctx.fillText(coarse ? 'TAP TO START' : 'PRESS ENTER / R TO START', W / 2, H * 0.87);
     ctx.restore();
   }
 
@@ -1268,24 +1345,24 @@
     ctx.fillStyle = '#ff4f5e';
     ctx.shadowColor = '#ff4f5e';
     ctx.shadowBlur = 20;
-    ctx.font = 'bold 46px system-ui, sans-serif';
-    ctx.fillText('GAME OVER', W / 2, H * 0.42);
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.fillText('GAME OVER', W / 2, H * 0.09);
     ctx.shadowBlur = 0;
+    const callout = 'BETTER LUCK, ' + playerName.toUpperCase() + '!';
+    const fitSize = Math.min(26, Math.floor(500 / Math.max(1, callout.length * 0.62)));
+    ctx.fillStyle = '#3ff2ff';
+    ctx.font = 'bold ' + fitSize + 'px system-ui, sans-serif';
+    ctx.fillText(callout, W / 2, H * 0.09 + 44);
     ctx.fillStyle = '#cfd9ff';
-    ctx.font = 'bold 18px system-ui, sans-serif';
-    ctx.fillText('Reached Level ' + level, W / 2, H * 0.5);
-    ctx.fillStyle = '#ffd23f';
-    ctx.font = 'bold 20px system-ui, sans-serif';
-    const pulse = 0.6 + Math.sin(time * 4) * 0.4;
-    ctx.globalAlpha = pulse;
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-    ctx.fillText(coarse ? 'TAP TO RETRY' : 'PRESS ENTER / R TO RETRY', W / 2, H * 0.6);
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.fillText('Score ' + score.toLocaleString() + '  •  Level ' + level, W / 2, H * 0.09 + 76);
     ctx.restore();
   }
 
   // ---------- Main loop ----------
   let last = performance.now();
   let lastBtnVis = '';
+  let lastPanelState = '';
   function loop(now) {
     let dt = (now - last) / 1000;
     last = now;
@@ -1297,6 +1374,19 @@
     }
     if (state !== 'paused' && !pauseEl.classList.contains('hidden')) {
       pauseEl.classList.add('hidden');
+    }
+    if (state !== lastPanelState) {
+      lastPanelState = state;
+      const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (state === 'title' || state === 'gameover') {
+        boardPanel.classList.remove('hidden');
+        boardPanel.style.top = state === 'title' ? '56%' : '28%';
+        bpHint.textContent = state === 'title'
+          ? (coarse ? 'TAP TO START' : 'PRESS ENTER / R TO START')
+          : (coarse ? 'TAP TO RETRY' : 'PRESS ENTER / R TO RETRY');
+      } else {
+        boardPanel.classList.add('hidden');
+      }
     }
     update(dt);
     render();

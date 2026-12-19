@@ -22,11 +22,99 @@
       align-items: center;
       justify-content: center;
     }
+    #stage {
+      position: relative;
+      line-height: 0;
+    }
     canvas {
       display: block;
       background: #05060f;
       box-shadow: 0 0 60px rgba(60, 130, 255, 0.25);
       touch-action: none;
+    }
+    #uiLayer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      line-height: normal;
+    }
+    #boardPanel {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 420px;
+      box-sizing: border-box;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(90, 160, 255, 0.4);
+      background: rgba(8, 12, 28, 0.9);
+      box-shadow: 0 0 26px rgba(60, 130, 255, 0.22);
+      color: #dfe8ff;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      pointer-events: none;
+    }
+    #boardPanel.hidden { display: none; }
+    #bpName, #bpSave { pointer-events: auto; }
+    .bp-title {
+      text-align: center;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      color: #3ff2ff;
+      margin-bottom: 6px;
+    }
+    #bpList {
+      font-size: 12px;
+      min-height: 54px;
+      margin-bottom: 8px;
+    }
+    .bp-row {
+      display: flex;
+      gap: 6px;
+      padding: 3px 4px;
+      border-radius: 5px;
+    }
+    .bp-row:nth-child(odd) { background: rgba(255, 255, 255, 0.045); }
+    .bp-row .rank { width: 18px; color: #8fa6d8; }
+    .bp-row .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8ecff; }
+    .bp-row .sc { color: #ffd23f; font-weight: bold; }
+    .bp-row.me .nm { color: #7fe8ff; }
+    .bp-empty { text-align: center; color: #8fa6d8; padding: 14px 0; }
+    .bp-name-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    #bpName {
+      flex: 1;
+      min-width: 0;
+      padding: 9px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(120, 160, 255, 0.4);
+      background: rgba(5, 8, 20, 0.9);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    #bpName:focus { border-color: #3ff2ff; }
+    #bpSave {
+      padding: 9px 12px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #2b6cff, #1a43b8);
+      color: #fff;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .bp-hint {
+      text-align: center;
+      font-size: 12px;
+      font-weight: bold;
+      color: #ffd23f;
+      letter-spacing: 1px;
     }
     #shop {
       position: fixed;
@@ -235,7 +323,20 @@
 </head>
 <body style="position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;">
   <div id="wrap">
-    <canvas id="game"></canvas>
+    <div id="stage">
+      <canvas id="game"></canvas>
+      <div id="uiLayer">
+        <div id="boardPanel" class="hidden">
+          <div class="bp-title">LOCAL LEADERBOARD</div>
+          <div id="bpList"></div>
+          <div class="bp-name-row">
+            <input id="bpName" type="text" maxlength="12" placeholder="Enter your name" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button id="bpSave" type="button">SET NAME</button>
+          </div>
+          <div id="bpHint" class="bp-hint"></div>
+        </div>
+      </div>
+    </div>
   </div>
   <button id="pauseBtn" type="button" aria-label="Pause">❚❚</button>
   <div id="pauseMenu" class="hidden">
