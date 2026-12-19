@@ -1,0 +1,10 @@
+{
+  "name": "starshipshooter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vertical spaceship shooter game",
+  "scripts": {
+    "build": "node build.mjs",
+    "deploy": "npm run build && npx wrangler deploy"
+  }
+}
