@@ -24,6 +24,54 @@
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+  // ---------- Touch / pointer controls ----------
+  let touchMode = false;
+  let activePointer = null;
+  let lastPX = 0, lastPY = 0;
+  let dragDX = 0, dragDY = 0;
+
+  function canvasScale() {
+    const r = canvas.getBoundingClientRect();
+    return { sx: W / (r.width || 1), sy: H / (r.height || 1) };
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (e.pointerType === 'touch') touchMode = true;
+    if (state === 'title' || state === 'gameover') {
+      startGame();
+      activePointer = e.pointerId;
+      lastPX = e.clientX; lastPY = e.clientY;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      return;
+    }
+    if (activePointer === null) {
+      activePointer = e.pointerId;
+      lastPX = e.clientX; lastPY = e.clientY;
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activePointer) return;
+    e.preventDefault();
+    const { sx, sy } = canvasScale();
+    const dx = (e.clientX - lastPX) * sx;
+    const dy = (e.clientY - lastPY) * sy;
+    lastPX = e.clientX; lastPY = e.clientY;
+    const touch = e.pointerType === 'touch';
+    dragDX += dx * (touch ? 1.25 : 1);
+    dragDY += dy * (touch ? 1.25 : 1);
+  });
+
+  function endPointer(e) {
+    if (e.pointerId === activePointer) activePointer = null;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', endPointer);
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
   const rand = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -376,8 +424,11 @@
     if (keys.ArrowDown || keys.KeyS) my += 1;
     if (mx && my) { mx *= 0.7071; my *= 0.7071; }
     const spd = 390;
-    p.x = clamp(p.x + mx * spd * dt, p.w / 2, W - p.w / 2);
-    p.y = clamp(p.y + my * spd * dt, p.h / 2 + 30, H - p.h / 2 - 10);
+    let nx = p.x + mx * spd * dt + dragDX;
+    let ny = p.y + my * spd * dt + dragDY;
+    dragDX = 0; dragDY = 0;
+    p.x = clamp(nx, p.w / 2, W - p.w / 2);
+    p.y = clamp(ny, p.h / 2 + 30, H - p.h / 2 - 10);
 
     if (p.invuln > 0) p.invuln -= dt;
     if (p.rapid > 0) p.rapid -= dt;
@@ -388,7 +439,7 @@
       if (p.shieldT <= 0) p.shield = 0;
     }
     p.fireCd -= dt;
-    if (keys.Space && p.fireCd <= 0) playerFire();
+    if ((keys.Space || touchMode) && p.fireCd <= 0) playerFire();
 
     // Spawning
     if (!bossActive) {
@@ -970,6 +1021,11 @@
     ctx.font = '14px system-ui, sans-serif';
     ctx.fillText('Destroy 25 enemies, then defeat the boss.', W / 2, H * 0.55);
     ctx.fillText('Grab power-ups dropped from destroyed ships.', W / 2, H * 0.55 + 22);
+    if (touchMode || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
+      ctx.fillStyle = '#7fe8ff';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.fillText('Touch & drag to steer — auto-fire enabled', W / 2, H * 0.55 + 50);
+    }
     // powerup legend
     const legend = [
       ['R', 'Rapid Fire', '#ffd23f'],
@@ -994,7 +1050,8 @@
     ctx.font = 'bold 20px system-ui, sans-serif';
     const pulse = 0.6 + Math.sin(time * 4) * 0.4;
     ctx.globalAlpha = pulse;
-    ctx.fillText('PRESS ENTER / R TO START', W / 2, H * 0.87);
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    ctx.fillText(coarse ? 'TAP TO START' : 'PRESS ENTER / R TO START', W / 2, H * 0.87);
     ctx.restore();
   }
 
@@ -1016,7 +1073,8 @@
     ctx.font = 'bold 20px system-ui, sans-serif';
     const pulse = 0.6 + Math.sin(time * 4) * 0.4;
     ctx.globalAlpha = pulse;
-    ctx.fillText('PRESS ENTER / R TO RETRY', W / 2, H * 0.6);
+    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    ctx.fillText(coarse ? 'TAP TO RETRY' : 'PRESS ENTER / R TO RETRY', W / 2, H * 0.6);
     ctx.restore();
   }
 
