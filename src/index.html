@@ -28,6 +28,98 @@
       box-shadow: 0 0 60px rgba(60, 130, 255, 0.25);
       touch-action: none;
     }
+    #shop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(3, 5, 14, 0.82);
+      z-index: 20;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+    #shop.hidden { display: none; }
+    .shop-panel {
+      width: min(460px, 96vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, #101830, #0a0e20);
+      border: 1px solid rgba(90, 160, 255, 0.45);
+      border-radius: 14px;
+      padding: 16px;
+      box-sizing: border-box;
+      box-shadow: 0 0 40px rgba(60, 130, 255, 0.3);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #dfe8ff;
+    }
+    .shop-panel h2 {
+      margin: 0 0 6px;
+      text-align: center;
+      font-size: 22px;
+      letter-spacing: 2px;
+      color: #3ff2ff;
+      text-shadow: 0 0 12px rgba(63, 242, 255, 0.6);
+    }
+    #shopSub {
+      text-align: center;
+      font-size: 13px;
+      color: #9fb2e0;
+      margin-bottom: 4px;
+    }
+    #shopCredits {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      color: #ffd23f;
+      margin-bottom: 12px;
+    }
+    .shop-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(120, 150, 220, 0.22);
+      border-radius: 10px;
+    }
+    .shop-item .info { flex: 1; min-width: 0; }
+    .shop-item .name { font-size: 14px; font-weight: bold; color: #e8ecff; }
+    .shop-item .desc { font-size: 11px; color: #93a4cc; margin-top: 2px; }
+    .shop-item .lvl { font-size: 11px; color: #7fe8ff; }
+    .shop-item button {
+      min-width: 88px;
+      padding: 10px 8px;
+      border: none;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #2b6cff, #1a43b8);
+      color: #fff;
+      font-weight: bold;
+      font-size: 13px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .shop-item button:disabled {
+      background: #2a3148;
+      color: #7a86a8;
+      cursor: default;
+    }
+    #continueBtn {
+      display: block;
+      width: 100%;
+      margin-top: 10px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(180deg, #ffb03f, #e07d1f);
+      color: #1a0e00;
+      font-weight: bold;
+      font-size: 17px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
     @media (pointer: coarse) {
       #wrap {
         align-items: stretch;
@@ -42,6 +134,15 @@
 <body style="position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;">
   <div id="wrap">
     <canvas id="game"></canvas>
+  </div>
+  <div id="shop" class="hidden">
+    <div class="shop-panel">
+      <h2>UPGRADE SHOP</h2>
+      <div id="shopSub"></div>
+      <div id="shopCredits"></div>
+      <div id="shopItems"></div>
+      <button id="continueBtn">CONTINUE</button>
+    </div>
   </div>
   <script src="game.js"></script>
 </body>

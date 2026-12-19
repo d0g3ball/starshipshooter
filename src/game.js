@@ -21,6 +21,7 @@
     if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
     keys[e.code] = true;
     if ((e.code === 'Enter' || e.code === 'KeyR') && (state === 'title' || state === 'gameover')) startGame();
+    else if (e.code === 'Enter' && state === 'shop') continueAfterShop();
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
@@ -98,12 +99,32 @@
   let shake = 0;
   let flashMsg = '';
   let flashTimer = 0;
-  let levelClearTimer = 0;
-
   let player = null, boss = null;
   let bullets = [], enemyBullets = [], enemies = [], powerups = [], particles = [];
   let stars = [];
-  let level = 1, kills = 0, killsNeeded = 25, spawnTimer = 0, bossActive = false;
+  let level = 1, kills = 0, killsNeeded = 25, bossActive = false;
+  let wave = 0, waveSizes = [8, 8, 9], waveSpawnLeft = 0, waveSpawnCd = 0;
+  let credits = 0, upgrades = {}, pendingNextLevel = false;
+
+  const SHOP_ITEMS = [
+    { id: 'hull', name: 'MAX HULL +25', desc: 'Increases hull capacity and repairs 25', base: 40, inc: 25 },
+    { id: 'damage', name: 'WEAPON DAMAGE +15%', desc: 'Boosts all weapon damage', base: 45, inc: 30 },
+    { id: 'rate', name: 'FIRE RATE +10%', desc: 'Fires faster with every weapon', base: 45, inc: 30 },
+    { id: 'speed', name: 'ENGINE BOOST +8%', desc: 'Increases movement speed', base: 35, inc: 20 },
+    { id: 'shield', name: 'SHIELD CAPACITY +30', desc: 'Upgrades and fully recharges shield', base: 55, inc: 35 },
+    { id: 'repair', name: 'FIELD REPAIR', desc: 'Restores 40 hull immediately', base: 20, inc: 10 },
+  ];
+
+  const shopEl = document.getElementById('shop');
+  const shopCreditsEl = document.getElementById('shopCredits');
+  const shopItemsEl = document.getElementById('shopItems');
+  const shopSubEl = document.getElementById('shopSub');
+  const continueBtn = document.getElementById('continueBtn');
+  continueBtn.addEventListener('click', continueAfterShop);
+
+  function upgradeCost(item) {
+    return item.base + (upgrades[item.id] || 0) * item.inc;
+  }
 
   const POWERUPS = [
     { id: 'rapid', label: 'R', color: '#ffd23f', name: 'RAPID FIRE' },
@@ -127,6 +148,10 @@
 
   function startGame() {
     level = 1;
+    credits = 0;
+    upgrades = { hull: 0, damage: 0, rate: 0, speed: 0, shield: 0, repair: 0 };
+    pendingNextLevel = false;
+    shopEl.classList.add('hidden');
     startLevel(true);
     state = 'playing';
     beep(440, 0.08, 'square', 0.05);
@@ -136,7 +161,6 @@
   function startLevel(fresh) {
     kills = 0;
     killsNeeded = 25;
-    spawnTimer = 0.8;
     bossActive = false;
     boss = null;
     bullets = [];
@@ -144,6 +168,9 @@
     enemies = [];
     powerups = [];
     particles = [];
+    wave = 0;
+    waveSpawnLeft = 0;
+    pendingNextLevel = false;
 
     if (fresh || !player) {
       player = {
@@ -157,11 +184,109 @@
       };
     } else {
       // carry over some health, clear temp effects
+      player.maxHp = 100 + (upgrades.hull || 0) * 25;
+      player.shieldMax = 100 + (upgrades.shield || 0) * 30;
       player.hp = Math.min(player.maxHp, player.hp + 30);
       player.rapid = player.spread = player.laser = 0;
       player.invuln = 1.5;
       player.x = W / 2;
       player.y = H - 110;
+    }
+    startNextWave();
+  }
+
+  function startNextWave() {
+    shopEl.classList.add('hidden');
+    state = 'playing';
+    wave++;
+    if (wave <= waveSizes.length) {
+      waveSpawnLeft = waveSizes[wave - 1];
+      waveSpawnCd = 0.6;
+      flashMsg = 'WAVE ' + wave + ' / ' + (waveSizes.length + 1);
+      flashTimer = 1.4;
+      beep(520, 0.1, 'square', 0.04);
+    } else {
+      spawnBoss();
+    }
+  }
+
+  function openShop(bossCleared) {
+    state = 'shop';
+    pendingNextLevel = !!bossCleared;
+    shopSubEl.textContent = bossCleared
+      ? 'Level ' + level + ' cleared! Prepare for Level ' + (level + 1)
+      : 'Wave ' + wave + ' cleared — spend your credits';
+    updateShop();
+    shopEl.classList.remove('hidden');
+    beep(700, 0.1, 'sine', 0.04, 200);
+  }
+
+  function updateShop() {
+    shopCreditsEl.textContent = 'CREDITS: ' + credits;
+    shopItemsEl.innerHTML = '';
+    for (const item of SHOP_ITEMS) {
+      const cost = upgradeCost(item);
+      const owned = upgrades[item.id] || 0;
+      const row = document.createElement('div');
+      row.className = 'shop-item';
+      const info = document.createElement('div');
+      info.className = 'info';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = item.name;
+      const desc = document.createElement('div');
+      desc.className = 'desc';
+      desc.textContent = item.desc;
+      const lvl = document.createElement('div');
+      lvl.className = 'lvl';
+      lvl.textContent = item.id === 'repair' ? 'Used ' + owned + 'x' : 'Owned: Lv ' + owned;
+      info.appendChild(name);
+      info.appendChild(desc);
+      info.appendChild(lvl);
+      const btn = document.createElement('button');
+      btn.textContent = cost + ' cr';
+      btn.disabled = credits < cost;
+      btn.addEventListener('click', () => buyUpgrade(item));
+      row.appendChild(info);
+      row.appendChild(btn);
+      shopItemsEl.appendChild(row);
+    }
+  }
+
+  function buyUpgrade(item) {
+    if (state !== 'shop') return;
+    const cost = upgradeCost(item);
+    if (credits < cost) return;
+    credits -= cost;
+    upgrades[item.id] = (upgrades[item.id] || 0) + 1;
+    const p = player;
+    if (item.id === 'hull') {
+      p.maxHp = 100 + upgrades.hull * 25;
+      p.hp = Math.min(p.maxHp, p.hp + 25);
+    } else if (item.id === 'shield') {
+      p.shieldMax = 100 + upgrades.shield * 30;
+      p.shield = p.shieldMax;
+      p.shieldT = 9999;
+    } else if (item.id === 'repair') {
+      p.hp = Math.min(p.maxHp, p.hp + 40);
+    }
+    beep(880, 0.08, 'sine', 0.05, 200);
+    updateShop();
+  }
+
+  function continueAfterShop() {
+    if (state !== 'shop') return;
+    shopEl.classList.add('hidden');
+    if (pendingNextLevel) {
+      pendingNextLevel = false;
+      const p = player;
+      p.rapid = p.spread = p.laser = 0;
+      level++;
+      startLevel(false);
+      flashMsg = 'LEVEL ' + level;
+      flashTimer = 1.6;
+    } else {
+      startNextWave();
     }
   }
 
@@ -232,8 +357,8 @@
   // ---------- Firing ----------
   function playerFire() {
     const p = player;
-    let cd = 0.16;
-    let dmg = 1;
+    let cd = 0.16 / (1 + (upgrades.rate || 0) * 0.10);
+    let dmg = (1 + (upgrades.damage || 0) * 0.15);
     if (p.rapid > 0) cd *= 0.48;
     if (p.laser > 0) {
       cd = p.rapid > 0 ? 0.11 : 0.2;
@@ -403,17 +528,6 @@
 
     if (flashTimer > 0) flashTimer -= dt;
     if (shake > 0) shake = Math.max(0, shake - 40 * dt);
-    if (levelClearTimer > 0) {
-      levelClearTimer -= dt;
-      if (levelClearTimer <= 0) {
-        level++;
-        startLevel(false);
-        flashMsg = 'LEVEL ' + level;
-        flashTimer = 1.6;
-      }
-      updateParticles(dt);
-      return;
-    }
 
     const p = player;
     // Movement
@@ -423,7 +537,7 @@
     if (keys.ArrowUp || keys.KeyW) my -= 1;
     if (keys.ArrowDown || keys.KeyS) my += 1;
     if (mx && my) { mx *= 0.7071; my *= 0.7071; }
-    const spd = 390;
+    const spd = 390 * (1 + (upgrades.speed || 0) * 0.08);
     let nx = p.x + mx * spd * dt + dragDX;
     let ny = p.y + my * spd * dt + dragDY;
     dragDX = 0; dragDY = 0;
@@ -441,15 +555,22 @@
     p.fireCd -= dt;
     if ((keys.Space || touchMode) && p.fireCd <= 0) playerFire();
 
-    // Spawning
-    if (!bossActive) {
-      spawnTimer -= dt;
-      if (spawnTimer <= 0 && enemies.length < 8 && kills + enemies.length < killsNeeded + 4) {
-        spawnEnemy();
-        const base = Math.max(0.35, 0.95 - (level - 1) * 0.09);
-        spawnTimer = rand(base * 0.6, base * 1.4);
+    // Waves
+    if (!bossActive && wave <= waveSizes.length) {
+      if (waveSpawnLeft > 0) {
+        waveSpawnCd -= dt;
+        if (waveSpawnCd <= 0 && enemies.length < 5) {
+          spawnEnemy();
+          waveSpawnLeft--;
+          const base = Math.max(0.38, 0.9 - (level - 1) * 0.07);
+          waveSpawnCd = rand(base * 0.6, base * 1.3);
+        }
+      } else if (enemies.length === 0) {
+        credits += 25 + level * 5;
+        openShop(false);
+        updateParticles(dt);
+        return;
       }
-      if (kills >= killsNeeded && enemies.length === 0) spawnBoss();
     }
 
     // Player bullets
@@ -474,6 +595,7 @@
             maybeDropPowerup(e.x, e.y);
             enemies.splice(j, 1);
             kills++;
+            credits += 10 + level * 2;
           }
           if (b.kind === 'laser' && b.pierce > 0) b.pierce--;
           else { hit = true; break; }
@@ -615,13 +737,12 @@
     boss = null;
     bossActive = false;
     enemyBullets = [];
-    flashMsg = 'LEVEL ' + level + ' CLEAR!';
-    flashTimer = 2.2;
-    levelClearTimer = 2.4;
-    // bonus drops
-    for (let i = 0; i < 2; i++) {
-      maybeDropPowerup(b.x + rand(-70, 70), b.y + rand(-20, 20));
-    }
+    credits += 100 + level * 30;
+    flashMsg = 'BOSS DESTROYED!';
+    flashTimer = 1.6;
+    // sweep remaining enemy bullets so the shop opens cleanly
+    enemyBullets = [];
+    openShop(true);
   }
 
   function updateParticles(dt) {
@@ -816,10 +937,14 @@
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e8ecff';
     ctx.font = 'bold 15px system-ui, sans-serif';
-    ctx.fillText('LEVEL ' + level, W / 2, 19);
+    ctx.fillStyle = '#e8ecff';
+    ctx.fillText('LEVEL ' + level + '  •  ' + credits + ' CR', W / 2, 19);
     ctx.font = 'bold 11px system-ui, sans-serif';
     ctx.fillStyle = bossActive ? '#ff8f5e' : '#9fb2e0';
-    const killText = bossActive ? 'BOSS FIGHT' : 'ENEMIES ' + kills + ' / ' + killsNeeded;
+    const totalWaves = waveSizes.length + 1;
+    const killText = bossActive
+      ? 'BOSS FIGHT'
+      : 'WAVE ' + Math.min(wave, totalWaves) + '/' + totalWaves + '  •  KILLS ' + kills + '/25';
     ctx.fillText(killText, W / 2, 35);
 
     // Powerup timers (right)
@@ -1019,7 +1144,7 @@
     ctx.fillText('SPACE — Fire', W / 2, H * 0.46 + 28);
     ctx.fillStyle = '#9fb2e0';
     ctx.font = '14px system-ui, sans-serif';
-    ctx.fillText('Destroy 25 enemies, then defeat the boss.', W / 2, H * 0.55);
+    ctx.fillText('Clear enemy waves, upgrade in the shop, then beat the boss.', W / 2, H * 0.55);
     ctx.fillText('Grab power-ups dropped from destroyed ships.', W / 2, H * 0.55 + 22);
     if (touchMode || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) {
       ctx.fillStyle = '#7fe8ff';
