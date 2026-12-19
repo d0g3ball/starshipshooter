@@ -18,8 +18,20 @@
 
   const keys = Object.create(null);
   window.addEventListener('keydown', (e) => {
-    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+    const tag = e.target && e.target.tagName;
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA';
+    if (!typing && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+    if (typing) {
+      if (e.code === 'Enter') { e.preventDefault(); redeemCheat(); }
+      else if (e.code === 'Escape') { e.preventDefault(); e.target.blur(); }
+      return;
+    }
     keys[e.code] = true;
+    if (e.code === 'KeyP' || e.code === 'Escape') {
+      if (state === 'playing') pauseGame();
+      else if (state === 'paused') resumeGame();
+      return;
+    }
     if ((e.code === 'Enter' || e.code === 'KeyR') && (state === 'title' || state === 'gameover')) startGame();
     else if (e.code === 'Enter' && state === 'shop') continueAfterShop();
   });
@@ -122,6 +134,71 @@
   const continueBtn = document.getElementById('continueBtn');
   continueBtn.addEventListener('click', continueAfterShop);
 
+  // ---------- Pause menu ----------
+  let cheatUsed = false;
+  const pauseBtn = document.getElementById('pauseBtn');
+  const pauseEl = document.getElementById('pauseMenu');
+  const resumeBtn = document.getElementById('resumeBtn');
+  const endBtn = document.getElementById('endBtn');
+  const cheatInput = document.getElementById('cheatInput');
+  const redeemBtn = document.getElementById('redeemBtn');
+  const cheatMsg = document.getElementById('cheatMsg');
+
+  function pauseGame() {
+    if (state !== 'playing') return;
+    state = 'paused';
+    pauseEl.classList.remove('hidden');
+    cheatMsg.textContent = '';
+    cheatInput.value = '';
+  }
+
+  function resumeGame() {
+    if (state !== 'paused') return;
+    state = 'playing';
+    pauseEl.classList.add('hidden');
+    dragDX = 0; dragDY = 0;
+  }
+
+  function endGame() {
+    if (state !== 'paused') return;
+    state = 'title';
+    pauseEl.classList.add('hidden');
+    shopEl.classList.add('hidden');
+    pendingNextLevel = false;
+    fireCdReset();
+  }
+
+  function fireCdReset() {
+    if (player) { player.fireCd = 0; player.rapid = player.spread = player.laser = 0; }
+  }
+
+  function redeemCheat() {
+    if (state !== 'paused') return;
+    const code = cheatInput.value.trim().toLowerCase();
+    if (code !== 'iwuzhere') {
+      cheatMsg.style.color = '#ff8f8f';
+      cheatMsg.textContent = 'Invalid code';
+      return;
+    }
+    if (cheatUsed) {
+      cheatMsg.style.color = '#ffd23f';
+      cheatMsg.textContent = 'Already redeemed this run';
+      return;
+    }
+    cheatUsed = true;
+    credits += 1000;
+    cheatMsg.style.color = '#7fe8ff';
+    cheatMsg.textContent = '+1000 CR added!';
+    cheatInput.value = '';
+    beep(880, 0.1, 'sine', 0.05, 300);
+    beep(1320, 0.15, 'sine', 0.05, 200);
+  }
+
+  pauseBtn.addEventListener('click', (e) => { e.preventDefault(); pauseGame(); });
+  resumeBtn.addEventListener('click', resumeGame);
+  endBtn.addEventListener('click', endGame);
+  redeemBtn.addEventListener('click', redeemCheat);
+
   function upgradeCost(item) {
     return item.base + (upgrades[item.id] || 0) * item.inc;
   }
@@ -149,9 +226,11 @@
   function startGame() {
     level = 1;
     credits = 0;
+    cheatUsed = false;
     upgrades = { hull: 0, damage: 0, rate: 0, speed: 0, shield: 0, repair: 0 };
     pendingNextLevel = false;
     shopEl.classList.add('hidden');
+    pauseEl.classList.add('hidden');
     startLevel(true);
     state = 'playing';
     beep(440, 0.08, 'square', 0.05);
@@ -1142,6 +1221,7 @@
     ctx.font = 'bold 16px system-ui, sans-serif';
     ctx.fillText('Arrow Keys / WASD — Move', W / 2, H * 0.46);
     ctx.fillText('SPACE — Fire', W / 2, H * 0.46 + 28);
+    ctx.fillText('ESC / P — Pause', W / 2, H * 0.46 + 56);
     ctx.fillStyle = '#9fb2e0';
     ctx.font = '14px system-ui, sans-serif';
     ctx.fillText('Clear enemy waves, upgrade in the shop, then beat the boss.', W / 2, H * 0.55);
@@ -1205,10 +1285,19 @@
 
   // ---------- Main loop ----------
   let last = performance.now();
+  let lastBtnVis = '';
   function loop(now) {
     let dt = (now - last) / 1000;
     last = now;
     if (dt > 0.05) dt = 0.05;
+    const vis = state === 'playing' ? 'flex' : 'none';
+    if (vis !== lastBtnVis) {
+      lastBtnVis = vis;
+      pauseBtn.style.display = vis;
+    }
+    if (state !== 'paused' && !pauseEl.classList.contains('hidden')) {
+      pauseEl.classList.add('hidden');
+    }
     update(dt);
     render();
     requestAnimationFrame(loop);

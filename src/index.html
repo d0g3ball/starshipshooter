@@ -120,6 +120,108 @@
       cursor: pointer;
       touch-action: manipulation;
     }
+    #pauseBtn {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      z-index: 15;
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid rgba(120, 160, 255, 0.5);
+      background: rgba(10, 16, 36, 0.8);
+      color: #dfe8ff;
+      font-size: 17px;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: manipulation;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #pauseBtn:active { background: rgba(43, 108, 255, 0.6); }
+    #pauseMenu {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(3, 5, 14, 0.82);
+      z-index: 30;
+      padding: 12px;
+      box-sizing: border-box;
+    }
+    #pauseMenu.hidden { display: none; }
+    .pause-panel {
+      width: min(400px, 94vw);
+      background: linear-gradient(160deg, #101830, #0a0e20);
+      border: 1px solid rgba(90, 160, 255, 0.45);
+      border-radius: 14px;
+      padding: 18px;
+      box-sizing: border-box;
+      box-shadow: 0 0 40px rgba(60, 130, 255, 0.3);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #dfe8ff;
+      text-align: center;
+    }
+    .pause-panel h2 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      letter-spacing: 3px;
+      color: #3ff2ff;
+      text-shadow: 0 0 12px rgba(63, 242, 255, 0.6);
+    }
+    .pause-panel button {
+      display: block;
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-weight: bold;
+      font-size: 16px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    #resumeBtn {
+      background: linear-gradient(180deg, #2b6cff, #1a43b8);
+      color: #fff;
+    }
+    #endBtn {
+      background: linear-gradient(180deg, #ff5a6e, #c22b46);
+      color: #fff;
+    }
+    .cheat-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    #cheatInput {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(120, 160, 255, 0.4);
+      background: rgba(5, 8, 20, 0.9);
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    #cheatInput:focus { border-color: #3ff2ff; }
+    #redeemBtn {
+      margin: 0;
+      width: auto;
+      padding: 11px 14px;
+      background: linear-gradient(180deg, #ffd23f, #e0a51f);
+      color: #1a0e00;
+      font-size: 14px;
+    }
+    #cheatMsg {
+      min-height: 18px;
+      margin-top: 8px;
+      font-size: 13px;
+      color: #7fe8ff;
+    }
     @media (pointer: coarse) {
       #wrap {
         align-items: stretch;
@@ -134,6 +236,19 @@
 <body style="position:fixed;inset:0;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;">
   <div id="wrap">
     <canvas id="game"></canvas>
+  </div>
+  <button id="pauseBtn" type="button" aria-label="Pause">❚❚</button>
+  <div id="pauseMenu" class="hidden">
+    <div class="pause-panel">
+      <h2>PAUSED</h2>
+      <button id="resumeBtn" type="button">RESUME</button>
+      <button id="endBtn" type="button">END GAME</button>
+      <div class="cheat-row">
+        <input id="cheatInput" type="text" placeholder="Enter cheat code" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button id="redeemBtn" type="button">REDEEM</button>
+      </div>
+      <div id="cheatMsg"></div>
+    </div>
   </div>
   <div id="shop" class="hidden">
     <div class="shop-panel">
