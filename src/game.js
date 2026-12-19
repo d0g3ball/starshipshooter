@@ -118,7 +118,7 @@
   let bullets = [], enemyBullets = [], enemies = [], powerups = [], particles = [];
   let stars = [];
   let level = 1, kills = 0, killsNeeded = 25, bossActive = false;
-  let wave = 0, waveSizes = [8, 8, 9], waveSpawnLeft = 0, waveSpawnCd = 0;
+  let wave = 0, waveSizes = [8, 8, 9], waveSpawnLeft = 0, waveSpawnCd = 0, waveBreak = 0;
   let credits = 0, upgrades = {}, pendingNextLevel = false;
   let score = 0;
 
@@ -346,6 +346,7 @@
     particles = [];
     wave = 0;
     waveSpawnLeft = 0;
+    waveBreak = 0;
     pendingNextLevel = false;
 
     if (fresh || !player) {
@@ -374,6 +375,7 @@
   function startNextWave() {
     shopEl.classList.add('hidden');
     state = 'playing';
+    waveBreak = 0;
     wave++;
     if (wave <= waveSizes.length) {
       waveSpawnLeft = waveSizes[wave - 1];
@@ -389,9 +391,7 @@
   function openShop(bossCleared) {
     state = 'shop';
     pendingNextLevel = !!bossCleared;
-    shopSubEl.textContent = bossCleared
-      ? 'Level ' + level + ' cleared! Prepare for Level ' + (level + 1)
-      : 'Wave ' + wave + ' cleared — spend your credits';
+    shopSubEl.textContent = 'Boss defeated! Prepare for Level ' + (level + 1);
     updateShop();
     shopEl.classList.remove('hidden');
     beep(700, 0.1, 'sine', 0.04, 200);
@@ -734,7 +734,10 @@
 
     // Waves
     if (!bossActive && wave <= waveSizes.length) {
-      if (waveSpawnLeft > 0) {
+      if (waveBreak > 0) {
+        waveBreak -= dt;
+        if (waveBreak <= 0) startNextWave();
+      } else if (waveSpawnLeft > 0) {
         waveSpawnCd -= dt;
         if (waveSpawnCd <= 0 && enemies.length < 5) {
           spawnEnemy();
@@ -745,9 +748,9 @@
       } else if (enemies.length === 0) {
         credits += 25 + level * 5;
         score += 250 * level;
-        openShop(false);
-        updateParticles(dt);
-        return;
+        flashMsg = 'WAVE ' + wave + ' CLEAR';
+        flashTimer = 1.0;
+        waveBreak = 1.1;
       }
     }
 
@@ -1327,7 +1330,7 @@
     ctx.fillText('ESC / P — Pause', W / 2, H * 0.34 + 24);
     ctx.fillStyle = '#9fb2e0';
     ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText('Clear enemy waves, upgrade in the shop, then beat the boss.', W / 2, H * 0.34 + 52);
+    ctx.fillText('Clear enemy waves, defeat the boss, then upgrade in the shop.', W / 2, H * 0.34 + 52);
     ctx.fillText('Grab power-ups dropped from destroyed ships.', W / 2, H * 0.34 + 72);
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       ctx.fillStyle = '#7fe8ff';
