@@ -52,9 +52,10 @@
   let flashTimer = 0;
   let levelClearTimer = 0;
 
-  let player, bullets, enemyBullets, enemies, powerups, particles, boss;
+  let player = null, boss = null;
+  let bullets = [], enemyBullets = [], enemies = [], powerups = [], particles = [];
   let stars = [];
-  let level, kills, killsNeeded, spawnTimer, bossActive;
+  let level = 1, kills = 0, killsNeeded = 25, spawnTimer = 0, bossActive = false;
 
   const POWERUPS = [
     { id: 'rapid', label: 'R', color: '#ffd23f', name: 'RAPID FIRE' },
