@@ -264,7 +264,7 @@
   }
 
   function fireCdReset() {
-    if (player) { player.fireCd = 0; player.rapid = player.spread = player.laser = 0; }
+    if (player) { player.fireCd = 0; player.weapons = { rapid: 0, spread: 0, laser: 0 }; }
   }
 
   function redeemCheat() {
@@ -356,7 +356,7 @@
         shield: 0, shieldMax: 100,
         fireCd: 0,
         invuln: 1.2,
-        rapid: 0, spread: 0, laser: 0,
+        weapons: { rapid: 0, spread: 0, laser: 0 },
         alive: true,
       };
     } else {
@@ -530,24 +530,43 @@
   // ---------- Firing ----------
   function playerFire() {
     const p = player;
-    let cd = 0.16 / (1 + (upgrades.rate || 0) * 0.10);
-    let dmg = (1 + (upgrades.damage || 0) * 0.15);
-    if (p.rapid > 0) cd *= 0.48;
-    if (p.laser > 0) {
-      cd = p.rapid > 0 ? 0.11 : 0.2;
-      dmg = 2.2;
-      bullets.push({
-        x: p.x, y: p.y - 26, vx: 0, vy: -1050,
-        w: 6, h: 46, dmg, pierce: 4, color: '#3ff2ff', kind: 'laser',
-      });
+    const w = p.weapons;
+    const cd = 0.16 / (1 + (upgrades.rate || 0) * 0.10) / (1 + w.rapid * 0.18);
+    const dmg = 1 + (upgrades.damage || 0) * 0.15;
+
+    if (w.laser > 0) {
+      const beamDmg = 1.6 * dmg * (1 + (w.laser - 1) * 0.25);
+      const pierce = 3 + w.laser;
+      if (w.spread > 0) {
+        const n = Math.min(10, 2 + w.spread);
+        for (let i = 0; i < n; i++) {
+          const a = (i - (n - 1) / 2) * 0.16;
+          bullets.push({
+            x: p.x, y: p.y - 22,
+            vx: Math.sin(a) * 900, vy: -Math.cos(a) * 900,
+            w: 6, h: 46, dmg: beamDmg, pierce, color: '#3ff2ff', kind: 'laser',
+          });
+        }
+      } else {
+        const n = Math.min(6, w.laser);
+        for (let i = 0; i < n; i++) {
+          const off = (i - (n - 1) / 2) * 18;
+          bullets.push({
+            x: p.x + off, y: p.y - 26, vx: 0, vy: -1050,
+            w: 6, h: 46, dmg: beamDmg, pierce, color: '#3ff2ff', kind: 'laser',
+          });
+        }
+      }
       beep(900, 0.05, 'sawtooth', 0.025, -300);
-    } else if (p.spread > 0) {
-      const angles = [-0.26, 0, 0.26];
-      for (const a of angles) {
+    } else if (w.spread > 0) {
+      const n = Math.min(10, 2 + w.spread);
+      const spreadDmg = dmg * 0.85;
+      for (let i = 0; i < n; i++) {
+        const a = (i - (n - 1) / 2) * 0.16;
         bullets.push({
           x: p.x, y: p.y - 22,
           vx: Math.sin(a) * 760, vy: -Math.cos(a) * 760,
-          w: 5, h: 16, dmg, pierce: 0, color: '#ffb03f', kind: 'shot',
+          w: 5, h: 16, dmg: spreadDmg, pierce: 0, color: '#ffb03f', kind: 'shot',
         });
       }
       beep(620, 0.04, 'square', 0.02, -120);
@@ -641,22 +660,27 @@
     });
   }
 
+  const WEAPON_CAPS = { rapid: 8, spread: 8, laser: 6 };
+
   function applyPowerup(p) {
     const def = POWERUPS.find((d) => d.id === p.id);
+    const w = player.weapons;
     if (p.id === 'health') {
       player.hp = Math.min(player.maxHp, player.hp + 30);
+      flashMsg = 'HULL REPAIRED';
     } else if (p.id === 'shield') {
       player.shield = player.shieldMax;
       player.shieldT = 14;
-    } else if (p.id === 'rapid') {
-      player.rapid = 1; player.spread = 0; player.laser = 0;
-    } else if (p.id === 'spread') {
-      player.spread = 1; player.rapid = 0; player.laser = 0;
-    } else if (p.id === 'laser') {
-      player.laser = 1; player.rapid = 0; player.spread = 0;
+      flashMsg = 'SHIELD ONLINE';
+    } else if (WEAPON_CAPS[p.id] !== undefined) {
+      if (w[p.id] >= WEAPON_CAPS[p.id]) {
+        flashMsg = def.name + ' MAX';
+      } else {
+        w[p.id]++;
+        flashMsg = def.name + ' x' + w[p.id];
+      }
     }
-    flashMsg = def.name + '!';
-    flashTimer = 0.9;
+    flashTimer = 1.0;
     beep(880, 0.1, 'sine', 0.05, 300);
     beep(1200, 0.12, 'sine', 0.04, 200);
   }
@@ -673,9 +697,24 @@
       beep(300, 0.1, 'sine', 0.04, -100);
       return;
     }
+    // A hit strips one weapon stack before touching the hull
+    const w = p.weapons;
+    const totalStacks = w.rapid + w.spread + w.laser;
+    if (totalStacks > 0) {
+      let pick = Math.floor(Math.random() * totalStacks);
+      for (const key of ['rapid', 'spread', 'laser']) {
+        if (pick < w[key]) { w[key]--; break; }
+        pick -= w[key];
+      }
+      p.invuln = 0.75;
+      shake = Math.min(14, shake + 6);
+      explosion(p.x, p.y, '#ffb03f', 14, 0.9);
+      beep(260, 0.14, 'square', 0.045, -90);
+      flashMsg = 'POWER-UP LOST!';
+      flashTimer = 0.8;
+      return;
+    }
     p.hp -= dmg;
-    // taking a hit knocks out any held weapon power-up
-    p.rapid = p.spread = p.laser = 0;
     p.invuln = 0.75;
     shake = Math.min(18, shake + 9);
     explosion(p.x, p.y, '#ff5a6e', 12, 0.8);
@@ -1133,13 +1172,14 @@
     ctx.textAlign = 'right';
     ctx.font = 'bold 11px system-ui, sans-serif';
     let ty = 17;
-    if (p.rapid > 0) { ctx.fillStyle = '#ffd23f'; ctx.fillText('RAPID FIRE', W - 14, ty); ty += 14; }
-    if (p.spread > 0) { ctx.fillStyle = '#ff9d3f'; ctx.fillText('SPREAD SHOT', W - 14, ty); ty += 14; }
-    if (p.laser > 0) { ctx.fillStyle = '#3ff2ff'; ctx.fillText('LASER', W - 14, ty); ty += 14; }
-    if (p.rapid > 0 || p.spread > 0 || p.laser > 0) {
+    const w = p.weapons;
+    if (w.rapid > 0) { ctx.fillStyle = '#ffd23f'; ctx.fillText('RAPID x' + w.rapid, W - 14, ty); ty += 14; }
+    if (w.spread > 0) { ctx.fillStyle = '#ff9d3f'; ctx.fillText('SPREAD x' + w.spread, W - 14, ty); ty += 14; }
+    if (w.laser > 0) { ctx.fillStyle = '#3ff2ff'; ctx.fillText('LASER x' + w.laser, W - 14, ty); ty += 14; }
+    if (w.rapid + w.spread + w.laser > 0) {
       ctx.fillStyle = '#9fb2e0';
       ctx.font = 'bold 10px system-ui, sans-serif';
-      ctx.fillText('LOST ON HIT', W - 14, ty);
+      ctx.fillText('HIT = -1 STACK', W - 14, ty);
       ty += 12;
     }
 
@@ -1333,7 +1373,7 @@
     ctx.fillStyle = '#9fb2e0';
     ctx.font = '13px system-ui, sans-serif';
     ctx.fillText('Clear enemy waves, defeat the boss, then upgrade in the shop.', W / 2, H * 0.34 + 52);
-    ctx.fillText('Grab power-ups dropped from destroyed ships.', W / 2, H * 0.34 + 72);
+    ctx.fillText('Stack power-ups — each hit knocks one stack off.', W / 2, H * 0.34 + 72);
     if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) {
       ctx.fillStyle = '#7fe8ff';
       ctx.font = 'bold 13px system-ui, sans-serif';
