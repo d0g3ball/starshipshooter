@@ -364,7 +364,6 @@
       player.maxHp = 100 + (upgrades.hull || 0) * 25;
       player.shieldMax = 100 + (upgrades.shield || 0) * 30;
       player.hp = Math.min(player.maxHp, player.hp + 30);
-      player.rapid = player.spread = player.laser = 0;
       player.invuln = 1.5;
       player.x = W / 2;
       player.y = H - 110;
@@ -455,8 +454,6 @@
     shopEl.classList.add('hidden');
     if (pendingNextLevel) {
       pendingNextLevel = false;
-      const p = player;
-      p.rapid = p.spread = p.laser = 0;
       level++;
       startLevel(false);
       flashMsg = 'LEVEL ' + level;
@@ -652,11 +649,11 @@
       player.shield = player.shieldMax;
       player.shieldT = 14;
     } else if (p.id === 'rapid') {
-      player.rapid = 12;
+      player.rapid = 1; player.spread = 0; player.laser = 0;
     } else if (p.id === 'spread') {
-      player.spread = 12;
+      player.spread = 1; player.rapid = 0; player.laser = 0;
     } else if (p.id === 'laser') {
-      player.laser = 12;
+      player.laser = 1; player.rapid = 0; player.spread = 0;
     }
     flashMsg = def.name + '!';
     flashTimer = 0.9;
@@ -677,6 +674,8 @@
       return;
     }
     p.hp -= dmg;
+    // taking a hit knocks out any held weapon power-up
+    p.rapid = p.spread = p.laser = 0;
     p.invuln = 0.75;
     shake = Math.min(18, shake + 9);
     explosion(p.x, p.y, '#ff5a6e', 12, 0.8);
@@ -722,9 +721,6 @@
     p.y = clamp(ny, p.h / 2 + 30, H - p.h / 2 - 10);
 
     if (p.invuln > 0) p.invuln -= dt;
-    if (p.rapid > 0) p.rapid -= dt;
-    if (p.spread > 0) p.spread -= dt;
-    if (p.laser > 0) p.laser -= dt;
     if (p.shield > 0) {
       p.shieldT -= dt;
       if (p.shieldT <= 0) p.shield = 0;
@@ -1137,9 +1133,15 @@
     ctx.textAlign = 'right';
     ctx.font = 'bold 11px system-ui, sans-serif';
     let ty = 17;
-    if (p.rapid > 0) { ctx.fillStyle = '#ffd23f'; ctx.fillText('RAPID ' + p.rapid.toFixed(1) + 's', W - 14, ty); ty += 14; }
-    if (p.spread > 0) { ctx.fillStyle = '#ff9d3f'; ctx.fillText('SPREAD ' + p.spread.toFixed(1) + 's', W - 14, ty); ty += 14; }
-    if (p.laser > 0) { ctx.fillStyle = '#3ff2ff'; ctx.fillText('LASER ' + p.laser.toFixed(1) + 's', W - 14, ty); ty += 14; }
+    if (p.rapid > 0) { ctx.fillStyle = '#ffd23f'; ctx.fillText('RAPID FIRE', W - 14, ty); ty += 14; }
+    if (p.spread > 0) { ctx.fillStyle = '#ff9d3f'; ctx.fillText('SPREAD SHOT', W - 14, ty); ty += 14; }
+    if (p.laser > 0) { ctx.fillStyle = '#3ff2ff'; ctx.fillText('LASER', W - 14, ty); ty += 14; }
+    if (p.rapid > 0 || p.spread > 0 || p.laser > 0) {
+      ctx.fillStyle = '#9fb2e0';
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.fillText('LOST ON HIT', W - 14, ty);
+      ty += 12;
+    }
 
     // Boss HP bar
     if (boss && !boss.entering) {
