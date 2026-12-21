@@ -213,6 +213,7 @@
   bpName.value = playerName === 'PILOT' ? '' : playerName;
   renderLeaderboard();
 
+  const MAX_UPGRADE_LEVEL = 4;
   const SHOP_ITEMS = [
     { id: 'hull', name: 'MAX HULL +25', desc: 'Increases hull capacity and repairs 25', base: 40, inc: 25 },
     { id: 'damage', name: 'WEAPON DAMAGE +15%', desc: 'Boosts all weapon damage', base: 45, inc: 30 },
@@ -414,13 +415,16 @@
       desc.textContent = item.desc;
       const lvl = document.createElement('div');
       lvl.className = 'lvl';
-      lvl.textContent = item.id === 'repair' ? 'Used ' + owned + 'x' : 'Owned: Lv ' + owned;
+      lvl.textContent = item.id === 'repair'
+        ? 'Used ' + owned + ' / ' + MAX_UPGRADE_LEVEL
+        : 'Owned: Lv ' + owned + ' / ' + MAX_UPGRADE_LEVEL;
       info.appendChild(name);
       info.appendChild(desc);
       info.appendChild(lvl);
       const btn = document.createElement('button');
-      btn.textContent = cost + ' cr';
-      btn.disabled = credits < cost;
+      const maxed = owned >= MAX_UPGRADE_LEVEL;
+      btn.textContent = maxed ? 'MAX' : cost + ' cr';
+      btn.disabled = maxed || credits < cost;
       btn.addEventListener('click', () => buyUpgrade(item));
       row.appendChild(info);
       row.appendChild(btn);
@@ -430,6 +434,7 @@
 
   function buyUpgrade(item) {
     if (state !== 'shop') return;
+    if ((upgrades[item.id] || 0) >= MAX_UPGRADE_LEVEL) return;
     const cost = upgradeCost(item);
     if (credits < cost) return;
     credits -= cost;
@@ -660,7 +665,7 @@
     });
   }
 
-  const WEAPON_CAPS = { rapid: 8, spread: 8, laser: 6 };
+  const WEAPON_CAPS = { rapid: 4, spread: 4, laser: 4 };
 
   function applyPowerup(p) {
     const def = POWERUPS.find((d) => d.id === p.id);
