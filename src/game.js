@@ -531,7 +531,7 @@
   function playerFire() {
     const p = player;
     const w = p.weapons;
-    const cd = 0.16 / (1 + (upgrades.rate || 0) * 0.10) / (1 + w.rapid * 0.18);
+    const cd = Math.max(0.025, 0.16 / (1 + (upgrades.rate || 0) * 0.10) / (1 + w.rapid * 0.18));
     const dmg = 1 + (upgrades.damage || 0) * 0.15;
 
     if (w.laser > 0) {
@@ -660,7 +660,7 @@
     });
   }
 
-  const WEAPON_CAPS = { rapid: 4, spread: 4, laser: 4 };
+  const WEAPON_CAPS = { spread: 4, laser: 4 };
 
   function applyPowerup(p) {
     const def = POWERUPS.find((d) => d.id === p.id);
@@ -672,8 +672,9 @@
       player.shield = player.shieldMax;
       player.shieldT = 14;
       flashMsg = 'SHIELD ONLINE';
-    } else if (WEAPON_CAPS[p.id] !== undefined) {
-      if (w[p.id] >= WEAPON_CAPS[p.id]) {
+    } else if (p.id === 'rapid' || WEAPON_CAPS[p.id] !== undefined) {
+      const cap = WEAPON_CAPS[p.id];
+      if (cap !== undefined && w[p.id] >= cap) {
         flashMsg = def.name + ' MAX';
       } else {
         w[p.id]++;
