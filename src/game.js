@@ -535,8 +535,8 @@
     const dmg = 1 + (upgrades.damage || 0) * 0.15;
 
     if (w.laser > 0) {
-      const beamDmg = 1.6 * dmg * (1 + (w.laser - 1) * 0.25);
-      const pierce = 3 + w.laser;
+      const beamDmg = 1.1 * dmg * (1 + (w.laser - 1) * 0.2);
+      const pierce = 2 + w.laser;
       if (w.spread > 0) {
         const n = Math.min(10, 2 + w.spread);
         for (let i = 0; i < n; i++) {
